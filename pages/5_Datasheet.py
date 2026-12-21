@@ -963,16 +963,17 @@ DATA = {'1. CCWP': {'name': 'CLOSE COOLING WATER PUMP ( CCWP )',
 
 st.markdown("""
 <style>
-.ds-wrap{border-radius:14px;border-color:rgba(128,140,160,.25);margin-bottom:1.5rem;}
-table.ds{table-layout:auto;min-width:860px;font-size:.86rem;line-height:1.45;}
-table.ds td{padding:9px 12px;}
-table.ds td.c{border-right:0;border-bottom:1px solid rgba(128,140,160,.18);text-align:left !important;}
-table.ds tr:last-child td{border-bottom:0;}
-table.ds td.sec{background:rgba(20,150,136,.16);color:inherit;text-align:center !important;
-  font-weight:700;letter-spacing:0;border-bottom:2px solid #149688;}
-table.ds td.lbl{background:rgba(128,140,160,.09);font-weight:600;}
-table.ds td.no{background:transparent;color:inherit;opacity:.5;font-weight:500;
-  text-align:right !important;width:1%;padding-right:4px;}
+.ds-wrap{border:0;border-radius:0;margin:0 0 1.8rem 0;}
+table.ds{border-collapse:collapse;table-layout:fixed;width:100%;min-width:900px;
+  font-size:.84rem;line-height:1.4;border:2px solid rgba(128,140,160,.65);}
+table.ds td, table.ds td.c{padding:8px 10px;border:1px solid rgba(128,140,160,.4);
+  vertical-align:middle;}
+table.ds td.sec{background:rgba(20,150,136,.18);color:inherit;text-align:center !important;
+  font-weight:700;letter-spacing:0;border-color:rgba(128,140,160,.55);}
+table.ds td.lbl{background:rgba(128,140,160,.10);font-weight:600;}
+table.ds td.no{background:rgba(128,140,160,.10);color:inherit;font-weight:600;
+  text-align:center !important;padding-left:3px;padding-right:3px;}
+table.ds td.nw{padding-left:3px;padding-right:3px;}
 table.ds tr:hover td.c:not(.sec){background:rgba(20,150,136,.09);}
 .ds-chip{background:rgba(20,150,136,.10);border-color:rgba(20,150,136,.35);}
 </style>
