@@ -33,7 +33,7 @@ def _to_wib_naive(value) -> pd.Timestamp:
 FRESH_DAYS = 7     # ≤ 7 hari    → "terbaru"
 STALE_DAYS = 14    # > 14 hari   → "data usang"; di antaranya → "perlu diperbarui"
 
-AGE_COLORS = {"fresh": "#16a34a", "aging": "#d97706", "stale": "#dc2626", "archive": "#6b7280"}
+AGE_COLORS = {"fresh": "#10a37f", "aging": "#d9860b", "stale": "#e5484d", "archive": "#6b7280"}
 
 
 def days_since(d):
@@ -86,18 +86,18 @@ THRESHOLD = {
 }
 
 ZONE_COLOR = {
-    "ZONE A": "#2563eb",
-    "ZONE B": "#16a34a",
-    "ZONE C": "#d97706",
-    "ZONE D": "#dc2626",
+    "ZONE A": "#3b82f6",
+    "ZONE B": "#10a37f",
+    "ZONE C": "#d9860b",
+    "ZONE D": "#e5484d",
     "N/A":    "#6b7280",
 }
 
 ZONE_BG = {
-    "ZONE A": "rgba(37,99,235,.12)",
-    "ZONE B": "rgba(22,163,74,.12)",
-    "ZONE C": "rgba(217,119,6,.14)",
-    "ZONE D": "rgba(220,38,38,.14)",
+    "ZONE A": "rgba(59,130,246,.12)",
+    "ZONE B": "rgba(16,163,127,.12)",
+    "ZONE C": "rgba(217,134,11,.14)",
+    "ZONE D": "rgba(229,72,77,.14)",
     "N/A":    "rgba(107,114,128,.1)",
 }
 
@@ -131,14 +131,14 @@ UI = {
     "font_md":          "13px",
     "font_lg":          "15px",
     "font_xl":          "24px",
-    "accent_gradient":  "linear-gradient(180deg, #2563eb, #0891b2)",
+    "accent_gradient":  "linear-gradient(180deg, #3b82f6, #0891b2)",
 }
 
 
 def render_page_header(title: str) -> None:
     st.markdown(f"""
 <div style="margin-bottom:8px">
-  <div style="font-size:24px;font-weight:800;line-height:1.2;color:var(--text-color);">{title}</div>
+  <div style="font-size:24px;font-weight:800;line-height:1.2;color:inherit;">{title}</div>
 </div>""", unsafe_allow_html=True)
 
 
@@ -147,24 +147,26 @@ def render_section_header(title: str) -> None:
         f'<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">'
         f'<div style="width:4px;height:20px;border-radius:2px;'
         f'background:{UI["accent_gradient"]};flex-shrink:0"></div>'
-        f'<span style="font-size:15px;font-weight:700;color:var(--text-color);">{title}</span></div>',
+        f'<span style="font-size:15px;font-weight:700;color:inherit;">{title}</span></div>',
         unsafe_allow_html=True)
 
 
 GLOBAL_UI_CSS = """
 <style>
 * { font-variant-numeric: tabular-nums; }
+.block-container { padding-top: 2.5rem; max-width: 1400px; }
+.stButton button { font-weight: 600; }
 
 div[data-testid="stExpander"] {
     border-radius: 12px !important;
-    border: 1px solid color-mix(in srgb, var(--text-color) 12%, transparent) !important;
+    border: 1px solid color-mix(in srgb, currentColor 12%, transparent) !important;
     box-shadow: 0 2px 10px rgba(0,0,0,.03) !important;
 }
 
 .card-danger-glow-static {
-    border-color: rgba(220, 38, 38, 0.45) !important;
-    box-shadow: 0 0 12px rgba(220, 38, 38, 0.18) !important;
-    background: color-mix(in srgb, rgba(220, 38, 38, 0.05) 50%, var(--secondary-background-color)) !important;
+    border-color: rgba(229, 72, 77, 0.45) !important;
+    box-shadow: 0 0 12px rgba(229, 72, 77, 0.18) !important;
+    background: color-mix(in srgb, rgba(229, 72, 77, 0.05) 50%, rgba(128,140,160,.09)) !important;
 }
 
 @media (max-width: 992px) {
@@ -406,47 +408,18 @@ def add_zone_cols(df: pd.DataFrame) -> pd.DataFrame:
         return df
 
     vals = pd.to_numeric(df["value"], errors="coerce").to_numpy(dtype=float)
-    temp_mask = df["direction"].eq("T").to_numpy()
-    zone = np.full(len(df), "N/A", dtype=object)
-
-    # Vibrasi
-    if (~temp_mask).any():
-        eqs = df["equipment"].astype(str)
-        thr_by_eq = {e: get_threshold(e) for e in eqs.unique()}
-        a = eqs.map({e: t["A"] for e, t in thr_by_eq.items()}).to_numpy(dtype=float)
-        b = eqs.map({e: t["B"] for e, t in thr_by_eq.items()}).to_numpy(dtype=float)
-        c = eqs.map({e: t["C"] for e, t in thr_by_eq.items()}).to_numpy(dtype=float)
-        vz = np.select(
-            [np.isnan(vals) | np.isnan(a), vals < a, vals <= b, vals <= c],
-            ["N/A", "ZONE A", "ZONE B", "ZONE C"],
-            default="ZONE D",
-        )
-        zone[~temp_mask] = vz[~temp_mask]
-
-    # Suhu
-    if temp_mask.any():
-        sub = df.loc[temp_mask, ["equipment", "titik"]]
-        cache, normal, danger = {}, [], []
-        for key in zip(sub["equipment"], sub["titik"]):
-            if key not in cache:
-                cache[key] = get_temp_threshold(*key)
-            normal.append(cache[key]["normal"])
-            danger.append(cache[key]["danger"])
-        tv = vals[temp_mask]
-        normal = np.asarray(normal, dtype=float)
-        danger = np.asarray(danger, dtype=float)
-        tz = np.select(
-            [np.isnan(tv), tv <= normal, tv < danger],
-            ["N/A", "ZONE A", "ZONE C"],
-            default="ZONE D",
-        )
-        zone[temp_mask] = tz
+    eqs = df["equipment"].astype(str)
+    thr_by_eq = {e: get_threshold(e) for e in eqs.unique()}
+    a, b, c = (eqs.map({e: t[k] for e, t in thr_by_eq.items()}).to_numpy(dtype=float) for k in "ABC")
+    zone = np.select(
+        [np.isnan(vals) | np.isnan(a), vals < a, vals <= b, vals <= c],
+        ["N/A", "ZONE A", "ZONE B", "ZONE C"],
+        default="ZONE D",
+    )
 
     df["zone"] = zone
     df["zone_icon"] = df["zone"].map(ZONE_ICON)
-    label = df["zone"].map(ZONE_LABEL)
-    is_temp_normal = pd.Series(temp_mask, index=df.index) & df["zone"].eq("ZONE A")
-    df["zone_label"] = label.where(~is_temp_normal, "Normal")
+    df["zone_label"] = df["zone"].map(ZONE_LABEL)
     return df
 
 
@@ -463,6 +436,7 @@ def _load_history_cached() -> pd.DataFrame:
         df["date"] = pd.to_datetime(df["date"], errors="coerce")
         df["value"] = pd.to_numeric(df["value"], errors="coerce")
         df = df.dropna(subset=["date", "value"])
+        df = df[df["direction"].astype(str).str.strip().str.upper() != "T"]
     return df
 
 
@@ -651,7 +625,7 @@ def parse_excel(file) -> pd.DataFrame:
     for c in ("equipment", "unit", "titik"):
         out[c] = out[c].astype(str).str.strip()
     out["direction"] = out["direction"].astype(str).str.strip().str.upper()
-    return out
+    return out[out["direction"] != "T"]
 
 
 # ── Autentikasi Editor ───────────────────────────────────────────────────────
@@ -742,14 +716,14 @@ def render_app_sidebar():
             pass
         st.markdown("""
         <div style="margin-top: 10px; margin-bottom: 14px;">
-            <div style="font-size: 24px; font-weight: 900; line-height: 1.1; color: var(--text-color); letter-spacing: -0.02em;">
+            <div style="font-size: 24px; font-weight: 900; line-height: 1.1; color: inherit; letter-spacing: -0.02em;">
                 ⚡ PLTU TBK
             </div>
-            <div style="font-size: 13px; opacity: .8; font-weight: 600; margin-top: 3px; color: color-mix(in srgb, var(--text-color) 80%, transparent);">
+            <div style="font-size: 13px; opacity: .8; font-weight: 600; margin-top: 3px; color: color-mix(in srgb, currentColor 80%, transparent);">
                 Vibration & Asset Monitoring
             </div>
             <div style="margin-top: 8px;">
-                <span style="font-size: 11px; font-weight: 700; background: rgba(22, 163, 74, 0.14); color: #16a34a; border: 1px solid rgba(22, 163, 74, 0.35); padding: 3px 10px; border-radius: 99px;">
+                <span style="font-size: 11px; font-weight: 700; background: rgba(22, 163, 74, 0.14); color: #10a37f; border: 1px solid rgba(22, 163, 74, 0.35); padding: 3px 10px; border-radius: 99px;">
                     ● Database Connected
                 </span>
             </div>
@@ -775,11 +749,11 @@ def render_app_sidebar():
         n_d, n_c = _alarm_summary(_threshold_signature())
 
         st.markdown(f"""
-        <div style="background: color-mix(in srgb, var(--secondary-background-color) 80%, transparent); border-radius: 10px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--text-color) 10%, transparent); margin: 12px 0;">
+        <div style="background: color-mix(in srgb, rgba(128,140,160,.09) 80%, transparent); border-radius: 10px; padding: 10px 12px; border: 1px solid color-mix(in srgb, currentColor 10%, transparent); margin: 12px 0;">
             <div style="font-size: 10px; font-weight: 700; opacity: .6; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px;">Ringkasan Alarm Global</div>
             <div style="display: flex; gap: 18px; font-size: 11px; font-weight: 700;">
-                <span style="color: #dc2626;">🔴 {n_d} Danger</span>
-                <span style="color: #d97706;">🟡 {n_c} Warning</span>
+                <span style="color: #e5484d;">🔴 {n_d} Danger</span>
+                <span style="color: #d9860b;">🟡 {n_c} Warning</span>
             </div>
         </div>
         """, unsafe_allow_html=True)
