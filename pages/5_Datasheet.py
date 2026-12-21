@@ -961,5 +961,20 @@ DATA = {'1. CCWP': {'name': 'CLOSE COOLING WATER PUMP ( CCWP )',
                                  [3.4, 6.1, 12.51, 2.37, 5.3, 7.36, 8.79, 3.48, 17.1, 2.37, 5.3, 4.12, 21.78]),
                                 ('images', ['s15_1.jpg'])]}}
 
-
+st.markdown("""
+<style>
+.ds-wrap{border-radius:14px;border-color:rgba(128,140,160,.25);margin-bottom:1.5rem;}
+table.ds{table-layout:auto;min-width:860px;font-size:.86rem;line-height:1.45;}
+table.ds td{padding:9px 12px;}
+table.ds td.c{border-right:0;border-bottom:1px solid rgba(128,140,160,.18);text-align:left !important;}
+table.ds tr:last-child td{border-bottom:0;}
+table.ds td.sec{background:rgba(20,150,136,.16);color:inherit;text-align:center !important;
+  font-weight:700;letter-spacing:0;border-bottom:2px solid #149688;}
+table.ds td.lbl{background:rgba(128,140,160,.09);font-weight:600;}
+table.ds td.no{background:transparent;color:inherit;opacity:.5;font-weight:500;
+  text-align:right !important;width:1%;padding-right:4px;}
+table.ds tr:hover td.c:not(.sec){background:rgba(20,150,136,.09);}
+.ds-chip{background:rgba(20,150,136,.10);border-color:rgba(20,150,136,.35);}
+</style>
+""", unsafe_allow_html=True)
 main()
