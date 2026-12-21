@@ -1,0 +1,23 @@
+[theme]
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+baseRadius = "0.75rem"
+
+[theme.light]
+primaryColor = "#0f766e"
+backgroundColor = "#f7f9fb"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#172033"
+borderColor = "#e2e8f0"
+
+[theme.light.sidebar]
+backgroundColor = "#eef2f6"
+
+[theme.dark]
+primaryColor = "#2dd4bf"
+backgroundColor = "#0f1623"
+secondaryBackgroundColor = "#182234"
+textColor = "#e6edf5"
+borderColor = "#2a364a"
+
+[theme.dark.sidebar]
+backgroundColor = "#0b111c"
