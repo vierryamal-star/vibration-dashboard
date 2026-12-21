@@ -4,7 +4,6 @@ import pandas as pd
 from datetime import datetime, timezone, timedelta
 from utils import (
     load_history, latest_per_series, get_zone, get_threshold, add_zone_cols,
-    get_temp_threshold, get_zone_temp,
     days_since, age_label, age_level, age_badge_html, AGE_COLORS, STALE_DAYS,
     ZC, ZB, render_page_header, render_app_sidebar, GLOBAL_UI_CSS,
 )
@@ -22,13 +21,12 @@ st.markdown("""
 section[data-testid="stSidebar"]>div:first-child{ padding-top:1rem; }
 
 .eq-card-modern {
-    border-radius: 12px;
-    padding: 14px 16px;
-    border: 1px solid color-mix(in srgb, var(--text-color) 15%, transparent);
-    background: color-mix(in srgb, var(--secondary-background-color) 70%, var(--background-color));
+    border-radius: 16px;
+    padding: 18px;
+    border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+    background: color-mix(in srgb, rgba(128,140,160,.09) 70%, transparent);
     box-shadow: 0 2px 10px rgba(0,0,0,.04);
     margin-bottom: 12px;
-    color: var(--text-color);
     transition: transform .15s ease, box-shadow .15s ease;
 }
 .eq-card-modern:hover {
@@ -38,17 +36,12 @@ section[data-testid="stSidebar"]>div:first-child{ padding-top:1rem; }
 
 .eq-subtext {
     font-size: 11px;
-    color: color-mix(in srgb, var(--text-color) 70%, transparent);
+    color: color-mix(in srgb, currentColor 70%, transparent);
     margin-bottom: 6px;
     font-weight: 500;
 }
 
-.pill-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    margin-top: 8px;
-}
+.pill-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
 .pill-item {
     border-radius: 8px;
     padding: 6px 3px;
@@ -58,14 +51,14 @@ section[data-testid="stSidebar"]>div:first-child{ padding-top:1rem; }
 
 details.eq-details {
     margin-top: 8px;
-    border-top: 1px solid color-mix(in srgb, var(--text-color) 10%, transparent);
+    border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
     padding-top: 8px;
 }
 details.eq-details summary {
     cursor: pointer;
     font-size: 11px;
     font-weight: 600;
-    color: color-mix(in srgb, var(--text-color) 75%, transparent);
+    color: color-mix(in srgb, currentColor 75%, transparent);
     list-style: none;
     outline: none;
 }
@@ -75,27 +68,25 @@ details.eq-details summary::-webkit-details-marker {
 
 .vt-wrap {
     border-radius: 12px; overflow: hidden;
-    border: 1px solid color-mix(in srgb, var(--text-color) 15%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
     margin-bottom: 24px;
     box-shadow: 0 2px 14px rgba(0,0,0,.06);
 }
 .vt {
     width: 100%; border-collapse: collapse; font-size: 13px;
-    background: color-mix(in srgb, var(--background-color) 95%, transparent);
-    color: var(--text-color);
+    background: color-mix(in srgb, transparent 95%, transparent);
 }
 .vt thead tr {
-    background: color-mix(in srgb, var(--secondary-background-color) 100%, transparent);
-    border-bottom: 2px solid color-mix(in srgb, var(--text-color) 12%, transparent);
+    background: color-mix(in srgb, rgba(128,140,160,.09) 100%, transparent);
+    border-bottom: 2px solid color-mix(in srgb, currentColor 12%, transparent);
 }
 .vt thead th {
     padding: 11px 14px; font-size: 11px; font-weight: 700;
-    text-transform: uppercase; letter-spacing: .08em;
-    color: color-mix(in srgb, var(--text-color) 75%, transparent);
+        color: color-mix(in srgb, currentColor 75%, transparent);
     white-space: nowrap;
 }
 .vt tbody tr {
-    border-bottom: 1px solid color-mix(in srgb, var(--text-color) 8%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent);
     transition: background .1s;
 }
 .vt tbody tr:hover { filter: brightness(1.05); }
@@ -143,10 +134,10 @@ with clock_col:
         
         st.markdown(
             f'<div style="text-align:right;padding-top:4px;">'
-            f'  <div style="font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;color:#2563eb;">'
+            f'  <div style="font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;color:#0d9488;">'
             f'    {_now.strftime("%H:%M:%S")} <span style="font-size:13px;font-weight:600;opacity:.75;">WIB</span>'
             f'  </div>'
-            f'  <div style="font-size:11px;font-weight:600;color:color-mix(in srgb, var(--text-color) 70%, transparent);margin-top:2px;">'
+            f'  <div style="font-size:11px;font-weight:600;color:color-mix(in srgb, currentColor 70%, transparent);margin-top:2px;">'
             f'    {_hari}, {_now.day} {_bulan} {_now.year} (GMT+7)'
             f'  </div>'
             f'</div>',
@@ -261,8 +252,7 @@ latest_all = (
 )
 latest_all = add_zone_cols(latest_all)
 
-latest      = latest_all[latest_all["direction"] != "T"].copy()
-latest_temp = latest_all[latest_all["direction"] == "T"].copy()
+latest = latest_all.copy()
 
 total = len(latest)
 n_d = int((latest["zone"] == "ZONE D").sum())
@@ -274,17 +264,17 @@ n_a = int((latest["zone"] == "ZONE A").sum())
 # KPI STATISTIK
 # ══════════════════════════════════════════════════════════════════════════════
 kpi_items = [
-    ("📊", "Total Titik", str(total), "#4f46e5"),
-    ("🔵", "Accepted (A)", str(n_a), "#2563eb"),
-    ("🟢", "Pre Warning (B)", str(n_b), "#16a34a"),
-    ("🟡", "Warning (C)", str(n_c), "#d97706"),
-    ("🔴", "Danger (D)", str(n_d), "#dc2626"),
+    ("📊", "Total Titik", str(total), "#0d9488"),
+    ("🔵", "Accepted (A)", str(n_a), "#3b82f6"),
+    ("🟢", "Pre Warning (B)", str(n_b), "#10a37f"),
+    ("🟡", "Warning (C)", str(n_c), "#d9860b"),
+    ("🔴", "Danger (D)", str(n_d), "#e5484d"),
 ]
-kpi_html = '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:8px 0 14px">'
+kpi_html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:8px 0 14px">'
 for ico, lbl, val, col in kpi_items:
     kpi_html += f"""
-<div style="background:{col}14;border:1px solid {col}30;border-radius:12px;padding:12px 8px;text-align:center">
-  <div style="font-size:24px;font-weight:800;color:{col};line-height:1">{val}</div>
+<div style="background:{col}14;border:1px solid {col}30;border-radius:14px;padding:16px 18px;text-align:left">
+  <div style="font-size:32px;font-weight:800;letter-spacing:-.03em;color:{col};line-height:1">{val}</div>
   <div style="font-size:11px;margin-top:4px;color:{col};font-weight:700">{ico} {lbl}</div>
 </div>"""
 kpi_html += "</div>"
@@ -313,19 +303,8 @@ df_card_lat = latest[
     latest["equipment"].isin(sel_equip)
 ].copy()
 
-df_temp_lat = latest_temp[
-    latest_temp["unit"].isin(sel_unit) &
-    latest_temp["equipment"].isin(sel_equip)
-].copy()
-
 def _max_dir(df_eq, d):
     sub = df_eq[df_eq["direction"] == d][["value", "titik"]].dropna(subset=["value"])
-    if sub.empty: return None, None
-    idx = sub["value"].idxmax()
-    return float(sub.loc[idx, "value"]), str(sub.loc[idx, "titik"])
-
-def _max_temp(eq):
-    sub = df_temp_lat[df_temp_lat["equipment"] == eq][["value", "titik"]].dropna(subset=["value"])
     if sub.empty: return None, None
     idx = sub["value"].idxmax()
     return float(sub.loc[idx, "value"]), str(sub.loc[idx, "titik"])
@@ -340,7 +319,7 @@ def _render_pill(label, val, unit_s, zk, titik):
 </div>"""
     c = ZC.get(zk, "#4b5563")
     bg = ZB.get(zk, "rgba(128,128,128,.08)")
-    val_str = f"{val:.1f}" if unit_s == "°C" else f"{val:.2f}"
+    val_str = f"{val:.2f}"
     titik_str = html.escape(str(titik)) if titik and not pd.isna(titik) else "–"
     
     return f"""
@@ -372,18 +351,14 @@ for eq in sorted(df_card_lat["equipment"].dropna().unique()):
         mx_val, mx_titik, mx_dir = float("nan"), "–", ""
 
     zk, zi, zl = get_zone(mx_val, thr)
-    tv, tt = _max_temp(eq)
-    _dates_eq = pd.concat([
-        df_eq["date"],
-        df_temp_lat.loc[df_temp_lat["equipment"] == eq, "date"],
-    ]).dropna()
+    _dates_eq = df_eq["date"].dropna()
     d_new = _dates_eq.max() if not _dates_eq.empty else pd.NaT
     d_old = _dates_eq.min() if not _dates_eq.empty else pd.NaT
     tgl = pd.to_datetime(d_new).strftime("%d %b %Y") if pd.notna(d_new) else "–"
     
     eq_rows.append(dict(
         eq=eq, unit=df_eq["unit"].iloc[0],
-        H=hv, Ht=ht, V=vv, Vt=vt, A=av, At=at, T=tv, Tt=tt,
+        H=hv, Ht=ht, V=vv, Vt=vt, A=av, At=at,
         zk=zk, zi=zi, zl=zl, thr=thr, tgl=tgl, d_new=d_new, d_old=d_old,
         mx=mx_val, mx_titik=mx_titik, mx_dir=mx_dir
     ))
@@ -404,14 +379,12 @@ def _render_cards():
             zk_h = get_zone(r["H"], r["thr"])[0] if r["H"] is not None else "N/A"
             zk_v = get_zone(r["V"], r["thr"])[0] if r["V"] is not None else "N/A"
             zk_a = get_zone(r["A"], r["thr"])[0] if r["A"] is not None else "N/A"
-            zk_t = get_zone_temp(r["T"], get_temp_threshold(r["eq"], r["Tt"]))[0] if r["T"] is not None else "N/A"
 
             pills_html = f"""
 <div class="pill-grid">
   {_render_pill("H (mm/s)", r['H'], "mm/s", zk_h, r['Ht'])}
   {_render_pill("V (mm/s)", r['V'], "mm/s", zk_v, r['Vt'])}
   {_render_pill("A (mm/s)", r['A'], "mm/s", zk_a, r['At'])}
-  {_render_pill("T (°C)", r['T'], "°C", zk_t, r['Tt'])}
 </div>"""
 
             titik_info = f"Max ({html.escape(str(r['mx_titik']))} · {r['mx_dir']})" if r['mx_dir'] else "Max Vibrasi"
@@ -433,14 +406,14 @@ def _render_cards():
     </span>
   </div>
   <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-top:4px;">
-    <span style="color:color-mix(in srgb, var(--text-color) 75%, transparent);font-weight:600;">{titik_info}:</span>
+    <span style="color:color-mix(in srgb, currentColor 75%, transparent);font-weight:600;">{titik_info}:</span>
     <span style="font-weight:800;color:{bc};font-size:13px;">{mx_txt}</span>
   </div>
   <div style="height:4px;border-radius:2px;background:rgba(128,128,128,.18);overflow:hidden;margin-top:4px;">
     <div style="height:4px;width:{bar}%;background:{bc};"></div>
   </div>
   <details class="eq-details">
-    <summary>▸ Detail Arah &amp; Suhu</summary>
+    <summary>▸ Detail Arah</summary>
     {pills_html}
   </details>
 </div>""", unsafe_allow_html=True)
@@ -464,13 +437,9 @@ with db:
     det_dir_sel = st.multiselect("Direction", ["H","V","A"], default=["H","V","A"], key="det_dir_multi", label_visibility="collapsed")
     if not det_dir_sel: det_dir_sel = ["H","V","A"]
 
-show_temp_col = st.checkbox("🌡️ Tampilkan Kolom Temperatur (°C)", value=True, key="det_show_temp") if not latest_temp.empty else False
-
 df_det = latest.copy()
-df_det_temp = latest_temp.copy()
 if det_unit_sel != "All":
     df_det = df_det[df_det["unit"] == det_unit_sel]
-    df_det_temp = df_det_temp[df_det_temp["unit"] == det_unit_sel]
 
 def _val_td(val, thr, show=True):
     if not show or val is None or pd.isna(val):
@@ -480,25 +449,16 @@ def _val_td(val, thr, show=True):
     bg = ZB.get(zk, "transparent")
     return f'<td style="text-align:center;padding:8px 10px;background:{bg};"><span style="font-weight:700;color:{tc};">{val:.3f}</span></td>'
 
-def _val_td_temp(val, thr, show=True):
-    if not show or val is None or pd.isna(val):
-        return '<td style="text-align:center;padding:8px 10px;opacity:.3;">–</td>'
-    zk = get_zone_temp(val, thr)[0]
-    tc = ZC.get(zk, "#4b5563")
-    bg = ZB.get(zk, "transparent")
-    return f'<td style="text-align:center;padding:8px 10px;background:{bg};"><span style="font-weight:700;color:{tc};">{val:.1f}°C</span></td>'
-
 def _badge_td(zk, zi, zl):
     tc = ZC.get(zk, "#4b5563")
     bg = ZB.get(zk, "transparent")
     return f'<td style="padding:8px 12px;text-align:center;"><span style="white-space:nowrap;background:{bg};color:{tc};border:1px solid {tc}50;border-radius:99px;padding:3px 10px;font-size:11px;font-weight:700;">{zi} {zl}</span></td>'
 
-def _render_tbl(df_unit, unit_label, df_unit_temp=None):
+def _render_tbl(df_unit, unit_label):
     equips = sorted(df_unit["equipment"].dropna().unique())
     if not equips: return ""
 
     dir_th = "".join(f'<th style="text-align:center;min-width:75px">{d}</th>' for d in ["H","V","A"] if d in det_dir_sel)
-    temp_th = '<th style="text-align:center;min-width:75px">Suhu</th>' if show_temp_col else ""
 
     rows = ""
     for eq in equips:
@@ -528,14 +488,6 @@ def _render_tbl(df_unit, unit_label, df_unit_temp=None):
             max_v = max(all_v) if all_v else float("nan")
             zk, zi, zl = get_zone(max_v, thr)
 
-            temp_td = ""
-            if show_temp_col:
-                t_val = None
-                if df_unit_temp is not None and not df_unit_temp.empty:
-                    sub_t = df_unit_temp[(df_unit_temp["equipment"] == eq) & (df_unit_temp["titik"] == titik)]["value"].dropna()
-                    if not sub_t.empty: t_val = float(sub_t.iloc[0])
-                temp_td = _val_td_temp(t_val, get_temp_threshold(eq, titik))
-
             _t_new = df_t["date"].max()
             tgl = pd.to_datetime(_t_new).strftime("%d %b %Y") if pd.notna(_t_new) else "–"
             _t_days = days_since(_t_new)
@@ -553,7 +505,6 @@ def _render_tbl(df_unit, unit_label, df_unit_temp=None):
                 + _val_td(v, thr, "V" in det_dir_sel)
                 + _val_td(a, thr, "A" in det_dir_sel)
                 + _val_td(max_v, thr)
-                + temp_td
                 + _badge_td(zk, zi, zl)
                 + f'<td style="padding:8px 14px;font-size:11px;text-align:right;"><span style="opacity:.75;">{tgl_html}</span></td>'
                 + '</tr>'
@@ -561,13 +512,12 @@ def _render_tbl(df_unit, unit_label, df_unit_temp=None):
 
     return (
         f'<div style="margin-bottom:24px;">'
-        f'<div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb, var(--text-color) 70%, transparent);margin-bottom:8px;">🏭 {unit_label}</div>'
+        f'<div style="font-size:12px;font-weight:700;color:color-mix(in srgb, currentColor 70%, transparent);margin-bottom:8px;">🏭 {unit_label}</div>'
         f'<div class="vt-wrap"><table class="vt"><thead><tr>'
         f'<th style="text-align:left;min-width:140px;">Equipment</th>'
         f'<th style="text-align:left;min-width:120px;">Titik Ukur</th>'
         f'{dir_th}'
         f'<th style="text-align:center;min-width:80px;">Max</th>'
-        f'{temp_th}'
         f'<th style="text-align:center;min-width:100px;">Status ISO</th>'
         f'<th style="text-align:right;min-width:90px;">Tanggal</th>'
         f'</tr></thead><tbody>{rows}</tbody></table></div></div>'
@@ -575,8 +525,8 @@ def _render_tbl(df_unit, unit_label, df_unit_temp=None):
 
 if det_unit_sel == "All":
     for u in sorted(df_det["unit"].dropna().unique()):
-        blk = _render_tbl(df_det[df_det["unit"] == u], f"Bagian Unit · {u}", df_det_temp[df_det_temp["unit"] == u])
+        blk = _render_tbl(df_det[df_det["unit"] == u], f"Bagian Unit · {u}")
         if blk: st.markdown(blk, unsafe_allow_html=True)
 else:
-    blk = _render_tbl(df_det, f"Bagian Unit · {det_unit_sel}", df_det_temp)
+    blk = _render_tbl(df_det, f"Bagian Unit · {det_unit_sel}")
     if blk: st.markdown(blk, unsafe_allow_html=True)
