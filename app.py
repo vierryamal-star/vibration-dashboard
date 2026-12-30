@@ -12,8 +12,9 @@ st.set_page_config(page_title="Monitor Vibrasi — PLTU TBK", page_icon="⚡", l
 st.markdown("""<style>
 [data-testid="stSidebarNav"]{display:none}
 .block-container{padding-top:2.5rem;max-width:1440px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:8px 0 14px}
-.stats div{border-radius:14px;padding:16px 18px;font-size:11px;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:8px 0 14px}
+.stats div{background:#fff;border:1px solid #dde3ea;border-radius:14px;padding:16px 18px;font-size:12px}
+.stats span{font-weight:700;opacity:.75}.stats small{opacity:.7}
 .stats b{display:block;font-size:32px;font-weight:800;line-height:1}
 div[class*="st-key-card_"]{position:relative;background:#fff;border:1px solid #dde3ea;border-radius:16px;padding:16px;border-left:5px solid #94a3b8}
 div[class*="st-key-card_"]:hover,div[class*="st-key-card_"]:focus-within{border-color:#0f766e;box-shadow:0 0 0 1px #0f766e}
@@ -24,6 +25,13 @@ div[class*="st-key-card_"]{padding:20px 22px !important;box-sizing:border-box;ma
 div[class*="st-key-card_"] [data-testid="stMarkdownContainer"]{margin-bottom:0 !important}
 </style>""", unsafe_allow_html=True)
 
+def umur(tanggal):
+    hari = days_since(tanggal)
+    c = "#15803d" if hari <= 7 else "#b45309" if hari <= 14 else "#c2410c" if hari <= 30 else "#dc2626"
+    return (f'<span style="color:{c};background:{c}18;border:1px solid {c}55;border-radius:99px;'
+            f'padding:1px 8px;font-weight:700;white-space:nowrap">🕒 {age_label(hari)}</span>')
+
+
 render_app_sidebar()
 st.title("Monitor vibrasi")
 
@@ -32,18 +40,19 @@ if df.empty:
     st.info("Belum ada data. Upload Excel di menu Data & Kelola.")
     st.stop()
 last = df["date"].max()
-st.caption(f"Data terakhir {last:%d %b %Y} ({age_label(days_since(last))})")
+st.markdown(f"Data terakhir {last:%d %b %Y} " + umur(last), unsafe_allow_html=True)
 if days_since(last) > STALE_DAYS:
     st.warning("Data sudah usang. Cek apakah hasil ukur terbaru sudah di-upload.")
 
 c1, c2, c3 = st.columns([3, 2, 2])
 unit = c1.selectbox("Bagian unit", ["Semua"] + sorted(df["unit"].dropna().unique()))
-cari = c2.text_input("Cari equipment", placeholder="Ketik nama mesin")
+daftar = df if unit == "Semua" else df[df["unit"] == unit]
+cari = c2.selectbox("Equipment", ["Semua"] + sorted(daftar["equipment"].dropna().unique()))
 tgl = c3.date_input("Tanggal ukur (kosong = terbaru)", value=None)
 
 view = df if unit == "Semua" else df[df["unit"] == unit]
-if cari:
-    view = view[view["equipment"].str.contains(cari, case=False, regex=False)]
+if cari != "Semua":
+    view = view[view["equipment"] == cari]
 if tgl:
     view = view[view["date"].dt.date == tgl]
 if view.empty:
@@ -54,13 +63,24 @@ keys = ["unit", "equipment", "titik", "direction"]
 latest = add_zone_cols(view.sort_values("date", kind="stable").drop_duplicates(keys, keep="last"))
 
 NAMES = {"ZONE D": "Danger", "ZONE C": "Warning", "ZONE B": "Pre Warning", "ZONE A": "Accepted"}
-items = [("📊 Total Titik", len(latest), "#0d9488")] + [
-    (f"{i} {n} ({z[-1]})", int((latest["zone"] == z).sum()), ZC[z])
-    for (z, n), i in zip(NAMES.items(), ["🔴", "🟡", "🟢", "🔵"])]
-items = [items[0]] + items[:0:-1]
-st.markdown('<div class="stats">' + "".join(
-    f'<div style="background:{c}14;border:1px solid {c}30;color:{c}"><b>{v}</b>{l}</div>'
-    for l, v, c in items) + "</div>", unsafe_allow_html=True)
+def kartu(judul, nilai, baris1, baris2, c):
+    return (f'<div style="border-left:4px solid {c}"><span>{judul}</span><b style="color:{c}">{nilai}</b>'
+            f'{baris1}<br><small>{baris2}</small></div>')
+
+
+jml_eq = len(latest[["unit", "equipment"]].drop_duplicates())
+blok = kartu("📊 Total titik", len(latest), f"{jml_eq} equipment",
+             f'{latest["unit"].nunique()} bagian unit', "#0d9488")
+for z, ikon in zip(NAMES, ["🔴", "🟡", "🟢", "🔵"]):
+    g = latest[latest["zone"] == z]
+    detail = "Tidak ada titik"
+    if not g.empty:
+        m = g.loc[g["value"].idxmax()]
+        detail = f'Tertinggi {m["value"]:.2f} mm/s<br>{html.escape(str(m["equipment"]))}, {html.escape(str(m["titik"]))} ({m["direction"]})'
+    blok += kartu(f"{ikon} {NAMES[z]} ({z[-1]})", len(g),
+                  f'{len(g) / len(latest):.0%} dari titik, {len(g[["unit", "equipment"]].drop_duplicates())} equipment',
+                  detail, ZC[z])
+st.markdown(f'<div class="stats">{blok}</div>', unsafe_allow_html=True)
 
 
 @st.dialog("Tren vibrasi", width="large")
@@ -118,7 +138,7 @@ with tab_card:
 <style>.st-key-card_{i}{{border-left-color:{color} !important}}</style>
 <div style="display:flex;justify-content:space-between;gap:8px">
 <div><div style="font-size:15px;font-weight:800">{html.escape(str(r.equipment))}</div>
-<div style="font-size:11px;color:#5b6778">{html.escape(str(r.unit))}, 📅 {r.date:%d %b %Y}, {age_label(days_since(r.date))}</div></div>
+<div style="font-size:11px;color:#5b6778">{html.escape(str(r.unit))}, 📅 {r.date:%d %b %Y} {umur(r.date)}</div></div>
 <span style="height:fit-content;white-space:nowrap;font-size:11px;font-weight:700;color:{color};background:{ZB.get(r.zone)};border:1px solid {color}50;border-radius:99px;padding:3px 8px">{r.zone_label}</span></div>
 <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px">
 <span>Max ({html.escape(str(r.titik))}, {r.direction})</span><b style="color:{color}">{r.value:.3f} mm/s</b></div>
