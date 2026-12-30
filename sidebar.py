@@ -1,11 +1,13 @@
 import streamlit as st
 
 _CSS = """<style>
-section[data-testid="stSidebar"]{background:#f7f8fa;border:1px solid #e5e7eb;border-radius:18px;
+section[data-testid="stSidebar"]{background:#e3e8ee;border:1px solid #d3dae3;border-radius:18px;
  margin:10px 0 10px 10px;height:calc(100vh - 20px)!important}
 section[data-testid="stSidebar"] [data-testid="stPageLink"] a{border-radius:10px;padding:8px 12px}
-section[data-testid="stSidebar"] [data-testid="stPageLink"] a:hover{background:#eceef1}
-.sb-grup{font-size:11px;font-weight:600;color:#8a919c;letter-spacing:.08em;margin:14px 0 2px 12px}
+section[data-testid="stSidebar"] [data-testid="stPageLink"] a:hover{background:#d5dce5}
+.sb-grup{font-size:11px;font-weight:600;color:#5b6778;letter-spacing:.08em;margin:14px 0 2px 12px}
+section[data-testid="stSidebar"] [data-testid="stPageLink"] *,section[data-testid="stSidebar"] h3,
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] *{color:#172033!important}
 </style>"""
 
 
@@ -28,6 +30,10 @@ def render_app_sidebar():
     }
     st.markdown(_CSS, unsafe_allow_html=True)
     with st.sidebar:
+        try:
+            st.image("assets/logo_pln_ip.png", width=190)
+        except Exception:
+            pass
         st.markdown("### ⚡ PLTU TBK")
         for grup, isi in menu.items():
             st.markdown(f'<div class="sb-grup">{grup}</div>', unsafe_allow_html=True)
