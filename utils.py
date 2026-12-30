@@ -1159,3 +1159,4 @@ def update_bearing_install(equipment: str, unit: str, posisi: str, install_date)
             }).execute()
     except Exception as e:
         st.error(f"Gagal simpan tanggal instalasi bearing: {e}")
+from sidebar import render_app_sidebar
