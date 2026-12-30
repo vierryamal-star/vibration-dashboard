@@ -12,11 +12,10 @@ st.set_page_config(page_title="Monitor Vibrasi — PLTU TBK", page_icon="⚡", l
 st.markdown("""<style>
 [data-testid="stSidebarNav"]{display:none}
 .block-container{padding-top:2.5rem;max-width:1440px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));background:#fff;
- border:1px solid #dde3ea;border-radius:14px;margin:6px 0 14px}
-.stats div{padding:16px 20px;font-size:13px;color:#5b6778}
-.stats b{display:block;font-size:32px;line-height:1.1}
-div[class*="st-key-card_"]{position:relative;background:#fff;border:1px solid #dde3ea;border-radius:14px;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:8px 0 14px}
+.stats div{border-radius:14px;padding:16px 18px;font-size:11px;font-weight:700}
+.stats b{display:block;font-size:32px;font-weight:800;line-height:1}
+div[class*="st-key-card_"]{position:relative;background:#fff;border:1px solid #dde3ea;border-radius:16px;padding:16px;border-left:5px solid #94a3b8}
 div[class*="st-key-card_"]:hover,div[class*="st-key-card_"]:focus-within{border-color:#0f766e;box-shadow:0 0 0 1px #0f766e}
 div[class*="st-key-open_"]{position:absolute;inset:0;z-index:2}
 div[class*="st-key-open_"] *{width:100%;height:100%}
@@ -53,18 +52,22 @@ keys = ["unit", "equipment", "titik", "direction"]
 latest = add_zone_cols(view.sort_values("date", kind="stable").drop_duplicates(keys, keep="last"))
 
 NAMES = {"ZONE D": "Danger", "ZONE C": "Warning", "ZONE B": "Pre Warning", "ZONE A": "Accepted"}
-stats = "".join(f'<div><b style="color:{ZC[z]}">{int((latest["zone"] == z).sum())}</b>{n} (titik)</div>'
-                for z, n in NAMES.items())
-st.markdown(f'<div class="stats">{stats}</div>', unsafe_allow_html=True)
+items = [("📊 Total Titik", len(latest), "#0d9488")] + [
+    (f"{i} {n} ({z[-1]})", int((latest["zone"] == z).sum()), ZC[z])
+    for (z, n), i in zip(NAMES.items(), ["🔴", "🟡", "🟢", "🔵"])]
+items = [items[0]] + items[:0:-1]
+st.markdown('<div class="stats">' + "".join(
+    f'<div style="background:{c}14;border:1px solid {c}30;color:{c}"><b>{v}</b>{l}</div>'
+    for l, v, c in items) + "</div>", unsafe_allow_html=True)
 
 
 @st.dialog("Tren vibrasi", width="large")
-def show_trend(unit_name, eq):
+def show_trend(unit_name, eq, awal):
     st.subheader(eq)
     st.caption(unit_name)
     data = df[(df["unit"] == unit_name) & (df["equipment"] == eq)]
     dirs = sorted(data["direction"].unique())
-    arah = st.radio("Arah", dirs, horizontal=True)
+    arah = st.radio("Arah", dirs, index=dirs.index(awal), horizontal=True, key=f"arah_{unit_name}_{eq}")
     data = data[data["direction"] == arah]
     thr = get_threshold(eq)
     line = alt.Chart(data).mark_line(point=True).encode(
@@ -95,15 +98,33 @@ with tab_card:
     for i, r in enumerate(worst.itertuples()):
         with cols[i % 3], st.container(key=f"card_{i}"):
             color = ZC.get(r.zone, "#6b7280")
+            thr = get_threshold(r.equipment)
+            data = latest[(latest["unit"] == r.unit) & (latest["equipment"] == r.equipment)]
+            pills = ""
+            for d in "HVA":
+                sub = data[data["direction"] == d]
+                if sub.empty:
+                    pills += f'<div style="background:#8881">{d}<br><b>–</b><br>–</div>'
+                    continue
+                m = sub.loc[sub["value"].idxmax()]
+                c = ZC.get(m["zone"], "#6b7280")
+                pills += (f'<div style="color:{c};background:{ZB.get(m["zone"])};border:1px solid {c}40">'
+                          f'{d} (mm/s)<br><b style="font-size:15px">{m["value"]:.2f}</b><br>'
+                          f'{html.escape(str(m["titik"]))}</div>')
+            bar = min(r.value / (thr["C"] * 1.2), 1) * 100
             st.markdown(f"""
+<style>.st-key-card_{i}{{border-left-color:{color} !important}}</style>
 <div style="display:flex;justify-content:space-between;gap:8px">
-<b>{html.escape(str(r.equipment))}</b>
-<span style="color:{color};background:{ZB.get(r.zone)};border-radius:99px;padding:2px 10px;font-size:12px;white-space:nowrap">{r.zone_label}</span></div>
-<div style="font-size:30px;font-weight:800;color:{color}">{r.value:.2f} <small style="font-size:13px">mm/s</small></div>
-<div style="font-size:12px;color:#5b6778">{html.escape(str(r.titik))}, arah {r.direction}<br>
-{html.escape(str(r.unit))}, {r.date:%d %b %Y}</div>""", unsafe_allow_html=True)
+<div><div style="font-size:15px;font-weight:800">{html.escape(str(r.equipment))}</div>
+<div style="font-size:11px;color:#5b6778">{html.escape(str(r.unit))}, 📅 {r.date:%d %b %Y}, {age_label(days_since(r.date))}</div></div>
+<span style="height:fit-content;white-space:nowrap;font-size:11px;font-weight:700;color:{color};background:{ZB.get(r.zone)};border:1px solid {color}50;border-radius:99px;padding:3px 8px">{r.zone_label}</span></div>
+<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px">
+<span>Max ({html.escape(str(r.titik))}, {r.direction})</span><b style="color:{color}">{r.value:.3f} mm/s</b></div>
+<div style="height:4px;background:#8883;margin:4px 0 8px"><div style="height:4px;width:{bar}%;background:{color}"></div></div>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-size:10px">
+{pills.replace('<div style="', '<div style="border-radius:8px;padding:6px 3px;')}</div>""", unsafe_allow_html=True)
             if st.button(f"Lihat tren {r.equipment}", key=f"open_{i}"):
-                show_trend(r.unit, r.equipment)
+                show_trend(r.unit, r.equipment, r.direction)
 with tab_table:
     st.dataframe(latest[keys + ["value", "zone_label", "date"]].sort_values("value", ascending=False),
                  hide_index=True, width="stretch",
