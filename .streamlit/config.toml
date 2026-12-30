@@ -8,10 +8,3 @@ borderColor = "#dde3ea"
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
 baseRadius = "10px"
 showWidgetBorder = true
-
-[theme.sidebar]
-backgroundColor = "#0f1a2a"
-secondaryBackgroundColor = "#1a2739"
-textColor = "#e6edf5"
-borderColor = "#2a3a52"
-primaryColor = "#2dd4bf"
