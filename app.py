@@ -1,532 +1,112 @@
 import html
-import streamlit as st
+
+import altair as alt
 import pandas as pd
-from datetime import datetime, timezone, timedelta
-from utils import (
-    load_history, latest_per_series, get_zone, get_threshold, add_zone_cols,
-    days_since, age_label, age_level, age_badge_html, AGE_COLORS, STALE_DAYS,
-    ZC, ZB, render_page_header, render_app_sidebar, GLOBAL_UI_CSS,
-)
+import streamlit as st
 
-st.set_page_config(
-    page_title="Monitor Vibrasi — PLTU TBK",
-    page_icon="⚡",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
+from utils import (ZB, ZC, STALE_DAYS, add_zone_cols, age_label, days_since,
+                   get_threshold, load_history, render_app_sidebar)
 
-st.markdown("""
-<style>
-[data-testid="stSidebarNav"]{ display:none; }
-section[data-testid="stSidebar"]>div:first-child{ padding-top:1rem; }
+st.set_page_config(page_title="Monitor Vibrasi — PLTU TBK", page_icon="⚡", layout="wide")
 
-.eq-card-modern {
-    border-radius: 16px;
-    padding: 18px;
-    border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
-    background: color-mix(in srgb, rgba(128,140,160,.09) 70%, transparent);
-    box-shadow: 0 2px 10px rgba(0,0,0,.04);
-    margin-bottom: 12px;
-    transition: transform .15s ease, box-shadow .15s ease;
-}
-.eq-card-modern:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(0,0,0,.08);
-}
+st.markdown("""<style>
+[data-testid="stSidebarNav"]{display:none}
+.block-container{padding-top:2.5rem;max-width:1440px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));background:#fff;
+ border:1px solid #dde3ea;border-radius:14px;margin:6px 0 14px}
+.stats div{padding:16px 20px;font-size:13px;color:#5b6778}
+.stats b{display:block;font-size:32px;line-height:1.1}
+div[class*="st-key-card_"]{position:relative;background:#fff;border:1px solid #dde3ea;border-radius:14px;padding:16px}
+div[class*="st-key-card_"]:hover,div[class*="st-key-card_"]:focus-within{border-color:#0f766e;box-shadow:0 0 0 1px #0f766e}
+div[class*="st-key-open_"]{position:absolute;inset:0;z-index:2}
+div[class*="st-key-open_"] *{width:100%;height:100%}
+div[class*="st-key-open_"] button{opacity:0;cursor:pointer}
+</style>""", unsafe_allow_html=True)
 
-.eq-subtext {
-    font-size: 11px;
-    color: color-mix(in srgb, currentColor 70%, transparent);
-    margin-bottom: 6px;
-    font-weight: 500;
-}
-
-.pill-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-.pill-item {
-    border-radius: 8px;
-    padding: 6px 3px;
-    text-align: center;
-    border: 1px solid transparent;
-}
-
-details.eq-details {
-    margin-top: 8px;
-    border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
-    padding-top: 8px;
-}
-details.eq-details summary {
-    cursor: pointer;
-    font-size: 11px;
-    font-weight: 600;
-    color: color-mix(in srgb, currentColor 75%, transparent);
-    list-style: none;
-    outline: none;
-}
-details.eq-details summary::-webkit-details-marker {
-    display: none;
-}
-
-.vt-wrap {
-    border-radius: 12px; overflow: hidden;
-    border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
-    margin-bottom: 24px;
-    box-shadow: 0 2px 14px rgba(0,0,0,.06);
-}
-.vt {
-    width: 100%; border-collapse: collapse; font-size: 13px;
-    background: color-mix(in srgb, transparent 95%, transparent);
-}
-.vt thead tr {
-    background: color-mix(in srgb, rgba(128,140,160,.09) 100%, transparent);
-    border-bottom: 2px solid color-mix(in srgb, currentColor 12%, transparent);
-}
-.vt thead th {
-    padding: 11px 14px; font-size: 11px; font-weight: 700;
-        color: color-mix(in srgb, currentColor 75%, transparent);
-    white-space: nowrap;
-}
-.vt tbody tr {
-    border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent);
-    transition: background .1s;
-}
-.vt tbody tr:hover { filter: brightness(1.05); }
-.vt td { padding: 9px 14px; vertical-align: middle; }
-</style>
-""", unsafe_allow_html=True)
-st.markdown(GLOBAL_UI_CSS, unsafe_allow_html=True)
-
-def bar_pct(val, thr):
-    max_scale = thr.get("C", 4.5) * 1.2
-    return min(int((val / max(max_scale, 0.001)) * 100), 100)
-
-df_hist = load_history()
-
-# Render Sidebar Terpusat
 render_app_sidebar()
+st.title("Monitor vibrasi")
 
-if df_hist.empty:
-    render_page_header("📊 Monitor Vibrasi & Status Operasi")
-    st.info("📂 Belum ada data. Silakan upload data Excel pada menu **Data & Kelola**.")
+df = load_history()
+if df.empty:
+    st.info("Belum ada data. Upload Excel di menu Data & Kelola.")
+    st.stop()
+last = df["date"].max()
+st.caption(f"Data terakhir {last:%d %b %Y} ({age_label(days_since(last))})")
+if days_since(last) > STALE_DAYS:
+    st.warning("Data sudah usang. Cek apakah hasil ukur terbaru sudah di-upload.")
+
+c1, c2, c3 = st.columns([3, 2, 2])
+unit = c1.selectbox("Bagian unit", ["Semua"] + sorted(df["unit"].dropna().unique()))
+cari = c2.text_input("Cari equipment", placeholder="Ketik nama mesin")
+tgl = c3.date_input("Tanggal ukur (kosong = terbaru)", value=None)
+
+view = df if unit == "Semua" else df[df["unit"] == unit]
+if cari:
+    view = view[view["equipment"].str.contains(cari, case=False, regex=False)]
+if tgl:
+    view = view[view["date"].dt.date == tgl]
+if view.empty:
+    st.info("Tidak ada data untuk filter ini.")
     st.stop()
 
-df_hist["date"]  = pd.to_datetime(df_hist["date"], errors="coerce")
-df_hist["value"] = pd.to_numeric(df_hist["value"], errors="coerce")
-all_units = sorted(df_hist["unit"].dropna().unique())
-all_dates = sorted(df_hist["date"].dt.date.dropna().unique(), reverse=True)
+keys = ["unit", "equipment", "titik", "direction"]
+latest = add_zone_cols(view.sort_values("date", kind="stable").drop_duplicates(keys, keep="last"))
 
-# ══════════════════════════════════════════════════════════════════════════════
-# HEADER & LIVE CLOCK (WIB / GMT+7)
-# ══════════════════════════════════════════════════════════════════════════════
-head_col, clock_col = st.columns([3, 2])
+NAMES = {"ZONE D": "Danger", "ZONE C": "Warning", "ZONE B": "Pre Warning", "ZONE A": "Accepted"}
+stats = "".join(f'<div><b style="color:{ZC[z]}">{int((latest["zone"] == z).sum())}</b>{n} (titik)</div>'
+                for z, n in NAMES.items())
+st.markdown(f'<div class="stats">{stats}</div>', unsafe_allow_html=True)
 
-with head_col:
-    render_page_header("📊 Monitor Vibrasi & Status Operasi")
 
-with clock_col:
-    @st.fragment(run_every="1s")
-    def _live_clock():
-        wib_tz = timezone(timedelta(hours=7))
-        _now = datetime.now(wib_tz)
-        
-        _hari = ["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Minggu"][_now.weekday()]
-        _bulan = ["","Januari","Februari","Maret","April","Mei","Juni","Juli",
-                  "Agustus","September","Oktober","November","Desember"][_now.month]
-        
-        st.markdown(
-            f'<div style="text-align:right;padding-top:4px;">'
-            f'  <div style="font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;color:#0d9488;">'
-            f'    {_now.strftime("%H:%M:%S")} <span style="font-size:13px;font-weight:600;opacity:.75;">WIB</span>'
-            f'  </div>'
-            f'  <div style="font-size:11px;font-weight:600;color:color-mix(in srgb, currentColor 70%, transparent);margin-top:2px;">'
-            f'    {_hari}, {_now.day} {_bulan} {_now.year} (GMT+7)'
-            f'  </div>'
-            f'</div>',
-            unsafe_allow_html=True
-        )
+@st.dialog("Tren vibrasi", width="large")
+def show_trend(unit_name, eq):
+    st.subheader(eq)
+    st.caption(unit_name)
+    data = df[(df["unit"] == unit_name) & (df["equipment"] == eq)]
+    dirs = sorted(data["direction"].unique())
+    arah = st.radio("Arah", dirs, horizontal=True)
+    data = data[data["direction"] == arah]
+    thr = get_threshold(eq)
+    line = alt.Chart(data).mark_line(point=True).encode(
+        x=alt.X("date:T", title=None), y=alt.Y("value:Q", title="mm/s"),
+        color=alt.Color("titik:N", title="Titik", legend=alt.Legend(orient="bottom")),
+        tooltip=[alt.Tooltip("date:T"), "titik:N", alt.Tooltip("value:Q", format=".3f")])
+    limits = pd.DataFrame({"y": [thr["B"], thr["C"]], "c": [ZC["ZONE C"], ZC["ZONE D"]]})
+    rules = alt.Chart(limits).mark_rule(strokeDash=[6, 4]).encode(
+        y="y:Q", color=alt.Color("c:N", scale=None))
+    st.altair_chart((line + rules).resolve_scale(color="independent"), width="stretch")
+    st.caption(f"Garis putus-putus: batas Warning {thr['B']} dan Danger {thr['C']} mm/s")
+    table = data.pivot_table(index="date", columns="titik", values="value").sort_index(ascending=False)
+    table.index = table.index.strftime("%d %b %Y")
+    st.dataframe(table, width="stretch")
 
-    _live_clock()
 
-# ══════════════════════════════════════════════════════════════════════════════
-# FILTER BAGIAN UNIT PINTAR (STATUS CHIPS)
-# ══════════════════════════════════════════════════════════════════════════════
-unit_status_summary = {}
-_lat_glob = latest_per_series()
-_unit_counts = {}
-if not _lat_glob.empty:
-    _lz = add_zone_cols(_lat_glob[_lat_glob["direction"] != "T"])
-    for _u, _g in _lz.groupby("unit"):
-        _unit_counts[_u] = (int((_g["zone"] == "ZONE D").sum()), int((_g["zone"] == "ZONE C").sum()))
-
-for u in all_units:
-    if u in _unit_counts:
-        n_danger, n_warn = _unit_counts[u]
-        if n_danger > 0:
-            unit_status_summary[u] = f"🔴 {u} ({n_danger})"
-        elif n_warn > 0:
-            unit_status_summary[u] = f"🟡 {u} ({n_warn})"
-        else:
-            unit_status_summary[u] = f"✅ {u}"
-    else:
-        unit_status_summary[u] = u
-
-unit_display_options = ["🏢 Semua Bagian Unit"] + [unit_status_summary[u] for u in all_units]
-unit_map_reverse = {unit_status_summary[u]: u for u in all_units}
-unit_map_reverse["🏢 Semua Bagian Unit"] = "All"
-
-st.caption("**🏭 Bagian Unit Pembangkit**")
-sel_unit_label = st.segmented_control(
-    "Bagian Unit",
-    options=unit_display_options,
-    default="🏢 Semua Bagian Unit",
-    key="mon_unit_segmented",
-    label_visibility="collapsed"
-)
-
-sel_unit_raw = unit_map_reverse.get(sel_unit_label, "All")
-sel_unit = all_units if sel_unit_raw == "All" else [sel_unit_raw]
-
-all_equip = sorted(df_hist[df_hist["unit"].isin(sel_unit)]["equipment"].dropna().unique())
-
-if st.session_state.get("_last_unit") != sel_unit_raw:
-    st.session_state["mon_equip"] = all_equip
-    st.session_state["_last_unit"] = sel_unit_raw
-
-c_eq, c_dt = st.columns([3, 2])
-with c_eq:
-    with st.expander(f"⚙️ Filter Spesifik Equipment ({len(all_equip)} mesin)", expanded=False):
-        if st.button("Pilih Semua Mesin", key="eq_selall", width="stretch"):
-            st.session_state["mon_equip"] = all_equip
-        if "mon_equip" in st.session_state:
-            st.session_state["mon_equip"] = [
-                e for e in st.session_state["mon_equip"] if e in all_equip
-            ]
-        sel_equip = st.multiselect("Equipment", all_equip, key="mon_equip", label_visibility="collapsed")
-
-if not sel_equip:
-    sel_equip = all_equip
-
-with c_dt:
-    date_mode = st.radio(
-        "Mode Tampilan",
-        ["🕐 Nilai Terbaru", "📅 Tanggal Tertentu"],
-        horizontal=True,
-        key="mon_date_mode",
-        label_visibility="collapsed"
-    )
-
-sel_tgl_str = None
-if date_mode == "📅 Tanggal Tertentu":
-    sel_tgl = st.date_input("Pilih Tanggal", value=max(all_dates), min_value=min(all_dates), max_value=max(all_dates), key="mon_tgl")
-    sel_tgl_str = pd.to_datetime(sel_tgl).strftime("%Y-%m-%d")
-    df_base = df_hist[
-        df_hist["unit"].isin(sel_unit) & df_hist["equipment"].isin(sel_equip) &
-        (df_hist["date"].dt.date == sel_tgl)
-    ].copy()
-    st.caption(f"Data arsip tanggal: **{pd.to_datetime(sel_tgl_str).strftime('%d %b %Y')}**")
-else:
-    df_base = df_hist[
-        df_hist["unit"].isin(sel_unit) & df_hist["equipment"].isin(sel_equip)
-    ].copy()
-    _last_date = df_hist["date"].max()
-    _last_date_str = pd.to_datetime(_last_date).strftime("%d %b %Y") if pd.notna(_last_date) else "–"
-    _last_days = days_since(_last_date)
-    st.caption(
-        f"Menampilkan kondisi **paling mutakhir** (Data terakhir: **{_last_date_str}** · "
-        f"**{age_label(_last_days)}**)"
-    )
-    if _last_days is not None and _last_days > STALE_DAYS:
-        st.warning(
-            f"⏳ Pengukuran terbaru di database sudah **{_last_days} hari lalu** ({_last_date_str}). "
-            "Nilai pada kartu di bawah bukan kondisi saat ini — cek apakah data minggu ini sudah di-upload."
-        )
-
-if df_base.empty:
-    st.warning("⚠️ Tidak ada data pengukuran yang sesuai dengan filter yang dipilih.")
-    st.stop()
-
-latest_all = (
-    df_base
-    .sort_values("date", kind="stable")
-    .drop_duplicates(["unit", "equipment", "titik", "direction"], keep="last")
-    .reset_index(drop=True)
-)
-latest_all = add_zone_cols(latest_all)
-
-latest = latest_all.copy()
-
-total = len(latest)
-n_d = int((latest["zone"] == "ZONE D").sum())
-n_c = int((latest["zone"] == "ZONE C").sum())
-n_b = int((latest["zone"] == "ZONE B").sum())
-n_a = int((latest["zone"] == "ZONE A").sum())
-
-# ══════════════════════════════════════════════════════════════════════════════
-# KPI STATISTIK
-# ══════════════════════════════════════════════════════════════════════════════
-kpi_items = [
-    ("📊", "Total Titik", str(total), "#0d9488"),
-    ("🔵", "Accepted (A)", str(n_a), "#3b82f6"),
-    ("🟢", "Pre Warning (B)", str(n_b), "#10a37f"),
-    ("🟡", "Warning (C)", str(n_c), "#d9860b"),
-    ("🔴", "Danger (D)", str(n_d), "#e5484d"),
-]
-kpi_html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:8px 0 14px">'
-for ico, lbl, val, col in kpi_items:
-    kpi_html += f"""
-<div style="background:{col}14;border:1px solid {col}30;border-radius:14px;padding:16px 18px;text-align:left">
-  <div style="font-size:32px;font-weight:800;letter-spacing:-.03em;color:{col};line-height:1">{val}</div>
-  <div style="font-size:11px;margin-top:4px;color:{col};font-weight:700">{ico} {lbl}</div>
-</div>"""
-kpi_html += "</div>"
-st.markdown(kpi_html, unsafe_allow_html=True)
-
-_zone_filter_map = {
-    "Semua Status": None,
-    f"🔴 Danger ({n_d})": "ZONE D",
-    f"🟡 Warning ({n_c})": "ZONE C",
-    f"🟢 Pre Warning ({n_b})": "ZONE B",
-    f"🔵 Accepted ({n_a})": "ZONE A",
-}
-zone_filter_label = st.radio(
-    "Filter Status Mesin", list(_zone_filter_map.keys()),
-    horizontal=True, key="zone_filter", label_visibility="collapsed"
-)
-zone_filter_key = _zone_filter_map[zone_filter_label]
-
-st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-
-# ══════════════════════════════════════════════════════════════════════════════
-# STATUS CARD PER EQUIPMENT
-# ══════════════════════════════════════════════════════════════════════════════
-df_card_lat = latest[
-    latest["unit"].isin(sel_unit) &
-    latest["equipment"].isin(sel_equip)
-].copy()
-
-def _max_dir(df_eq, d):
-    sub = df_eq[df_eq["direction"] == d][["value", "titik"]].dropna(subset=["value"])
-    if sub.empty: return None, None
-    idx = sub["value"].idxmax()
-    return float(sub.loc[idx, "value"]), str(sub.loc[idx, "titik"])
-
-def _render_pill(label, val, unit_s, zk, titik):
-    if val is None or pd.isna(val):
-        return f"""
-<div class="pill-item" style="background:rgba(128,128,128,.08);">
-  <div style="font-size:10px;font-weight:700;opacity:.5;">{label}</div>
-  <div style="font-size:13px;font-weight:600;opacity:.35;">–</div>
-  <div style="font-size:9px;opacity:.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">–</div>
-</div>"""
-    c = ZC.get(zk, "#4b5563")
-    bg = ZB.get(zk, "rgba(128,128,128,.08)")
-    val_str = f"{val:.2f}"
-    titik_str = html.escape(str(titik)) if titik and not pd.isna(titik) else "–"
-    
-    return f"""
-<div class="pill-item" title="{titik_str}" style="background:{bg};border:1px solid {c}40;">
-  <div style="font-size:10px;font-weight:700;color:{c};">{label}</div>
-  <div style="font-size:13px;font-weight:800;color:{c};">{val_str}</div>
-  <div style="font-size:9px;font-weight:600;color:{c};opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px;">
-    {titik_str}
-  </div>
-</div>"""
-
-eq_rows = []
-for eq in sorted(df_card_lat["equipment"].dropna().unique()):
-    if eq not in sel_equip: continue
-    df_eq = df_card_lat[df_card_lat["equipment"] == eq]
-    thr   = get_threshold(eq)
-    hv, ht = _max_dir(df_eq, "H")
-    vv, vt = _max_dir(df_eq, "V")
-    av, at = _max_dir(df_eq, "A")
-    
-    all_v = []
-    if hv is not None and not pd.isna(hv): all_v.append((hv, ht, "H"))
-    if vv is not None and not pd.isna(vv): all_v.append((vv, vt, "V"))
-    if av is not None and not pd.isna(av): all_v.append((av, at, "A"))
-    
-    if all_v:
-        mx_val, mx_titik, mx_dir = max(all_v, key=lambda x: x[0])
-    else:
-        mx_val, mx_titik, mx_dir = float("nan"), "–", ""
-
-    zk, zi, zl = get_zone(mx_val, thr)
-    _dates_eq = df_eq["date"].dropna()
-    d_new = _dates_eq.max() if not _dates_eq.empty else pd.NaT
-    d_old = _dates_eq.min() if not _dates_eq.empty else pd.NaT
-    tgl = pd.to_datetime(d_new).strftime("%d %b %Y") if pd.notna(d_new) else "–"
-    
-    eq_rows.append(dict(
-        eq=eq, unit=df_eq["unit"].iloc[0],
-        H=hv, Ht=ht, V=vv, Vt=vt, A=av, At=at,
-        zk=zk, zi=zi, zl=zl, thr=thr, tgl=tgl, d_new=d_new, d_old=d_old,
-        mx=mx_val, mx_titik=mx_titik, mx_dir=mx_dir
-    ))
-
-if zone_filter_key:
-    eq_rows = [r for r in eq_rows if r["zk"] == zone_filter_key]
-
-def _render_cards():
-    for i in range(0, len(eq_rows), 3):
-        cols = st.columns(3)
-        for col, r in zip(cols, eq_rows[i:i+3]):
-            bc = ZC.get(r["zk"], "#6b7280")
-            bar = bar_pct(r["mx"], r["thr"]) if not pd.isna(r["mx"]) else 0
-            is_danger = r["zk"] == "ZONE D"
-            border_left = f"6px solid {bc}" if is_danger else f"4px solid {bc}"
-            danger_class = "card-danger-glow-static" if is_danger else ""
-            
-            zk_h = get_zone(r["H"], r["thr"])[0] if r["H"] is not None else "N/A"
-            zk_v = get_zone(r["V"], r["thr"])[0] if r["V"] is not None else "N/A"
-            zk_a = get_zone(r["A"], r["thr"])[0] if r["A"] is not None else "N/A"
-
-            pills_html = f"""
-<div class="pill-grid">
-  {_render_pill("H (mm/s)", r['H'], "mm/s", zk_h, r['Ht'])}
-  {_render_pill("V (mm/s)", r['V'], "mm/s", zk_v, r['Vt'])}
-  {_render_pill("A (mm/s)", r['A'], "mm/s", zk_a, r['At'])}
-</div>"""
-
-            titik_info = f"Max ({html.escape(str(r['mx_titik']))} · {r['mx_dir']})" if r['mx_dir'] else "Max Vibrasi"
-            eq_h, unit_h = html.escape(str(r['eq'])), html.escape(str(r['unit']))
-            mx_txt = f"{r['mx']:.3f} mm/s" if not pd.isna(r['mx']) else "–"
-
-            with col:
-                st.markdown(f"""
-<div class="eq-card-modern {danger_class}" style="border-left:{border_left};">
-  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-    <div style="min-width:0;">
-      <div style="font-size:15px;font-weight:800;line-height:1.2;">{eq_h}</div>
-      <div class="eq-subtext">
-        {unit_h} &nbsp;·&nbsp; 📅 {r['tgl']}{age_badge_html(r['d_new'], r['d_old'], archive=(date_mode == "📅 Tanggal Tertentu"))}
-      </div>
-    </div>
-    <span style="flex-shrink:0;white-space:nowrap;font-size:11px;font-weight:700;color:{bc};background:{ZB.get(r['zk'],'transparent')};padding:3px 8px;border-radius:99px;border:1px solid {bc}50;">
-      {r['zi']} {r['zl']}
-    </span>
-  </div>
-  <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-top:4px;">
-    <span style="color:color-mix(in srgb, currentColor 75%, transparent);font-weight:600;">{titik_info}:</span>
-    <span style="font-weight:800;color:{bc};font-size:13px;">{mx_txt}</span>
-  </div>
-  <div style="height:4px;border-radius:2px;background:rgba(128,128,128,.18);overflow:hidden;margin-top:4px;">
-    <div style="height:4px;width:{bar}%;background:{bc};"></div>
-  </div>
-  <details class="eq-details">
-    <summary>▸ Detail Arah</summary>
-    {pills_html}
-  </details>
-</div>""", unsafe_allow_html=True)
-
-_render_cards()
-
-st.divider()
-
-# ══════════════════════════════════════════════════════════════════════════════
-# DETAIL LENGKAP SEMUA PENGUKURAN (TABLE VIEW)
-# ══════════════════════════════════════════════════════════════════════════════
-st.markdown("### 🔍 Matriks Pengukuran Seluruh Titik")
-
-da, db = st.columns([5, 3])
-with da:
-    st.caption("**Bagian Unit**")
-    det_unit_opts = ["All"] + sorted(latest["unit"].dropna().unique())
-    det_unit_sel  = st.radio("det_unit", det_unit_opts, horizontal=True, key="det_unit", label_visibility="collapsed")
-with db:
-    st.caption("**Arah Vibrasi Terpilih**")
-    det_dir_sel = st.multiselect("Direction", ["H","V","A"], default=["H","V","A"], key="det_dir_multi", label_visibility="collapsed")
-    if not det_dir_sel: det_dir_sel = ["H","V","A"]
-
-df_det = latest.copy()
-if det_unit_sel != "All":
-    df_det = df_det[df_det["unit"] == det_unit_sel]
-
-def _val_td(val, thr, show=True):
-    if not show or val is None or pd.isna(val):
-        return '<td style="text-align:center;padding:8px 10px;opacity:.3;">–</td>'
-    zk = get_zone(val, thr)[0]
-    tc = ZC.get(zk, "#4b5563")
-    bg = ZB.get(zk, "transparent")
-    return f'<td style="text-align:center;padding:8px 10px;background:{bg};"><span style="font-weight:700;color:{tc};">{val:.3f}</span></td>'
-
-def _badge_td(zk, zi, zl):
-    tc = ZC.get(zk, "#4b5563")
-    bg = ZB.get(zk, "transparent")
-    return f'<td style="padding:8px 12px;text-align:center;"><span style="white-space:nowrap;background:{bg};color:{tc};border:1px solid {tc}50;border-radius:99px;padding:3px 10px;font-size:11px;font-weight:700;">{zi} {zl}</span></td>'
-
-def _render_tbl(df_unit, unit_label):
-    equips = sorted(df_unit["equipment"].dropna().unique())
-    if not equips: return ""
-
-    dir_th = "".join(f'<th style="text-align:center;min-width:75px">{d}</th>' for d in ["H","V","A"] if d in det_dir_sel)
-
-    rows = ""
-    for eq in equips:
-        df_eq = df_unit[df_unit["equipment"] == eq].sort_values("titik")
-        thr   = get_threshold(eq)
-        titiks = sorted(df_eq["titik"].dropna().unique())
-
-        _all_vals_eq = df_eq["value"].dropna().tolist()
-        _worst_zone = "ZONE A"
-        _zone_order = {"ZONE D": 4, "ZONE C": 3, "ZONE B": 2, "ZONE A": 1, "N/A": 0}
-        for _v in _all_vals_eq:
-            _zk = get_zone(_v, thr)[0]
-            if _zone_order.get(_zk, 0) > _zone_order.get(_worst_zone, 0):
-                _worst_zone = _zk
-        eq_border = ZC.get(_worst_zone, "#6b7280")
-
-        for i, titik in enumerate(titiks):
-            df_t = df_eq[df_eq["titik"] == titik]
-
-            gv = lambda d, _df=df_t: (
-                float(_df[_df["direction"] == d]["value"].dropna().iloc[0])
-                if not _df[_df["direction"] == d]["value"].dropna().empty else None
-            )
-
-            h, v, a = gv("H"), gv("V"), gv("A")
-            all_v = [x for x in [h, v, a] if x is not None]
-            max_v = max(all_v) if all_v else float("nan")
-            zk, zi, zl = get_zone(max_v, thr)
-
-            _t_new = df_t["date"].max()
-            tgl = pd.to_datetime(_t_new).strftime("%d %b %Y") if pd.notna(_t_new) else "–"
-            _t_days = days_since(_t_new)
-            _t_col = AGE_COLORS["archive" if sel_tgl_str else age_level(_t_days)]
-            tgl_html = (f'{tgl}<div style="font-size:10px;font-weight:700;color:{_t_col};">'
-                        f'{age_label(_t_days)}</div>')
-
-            eq_td = f'<td rowspan="{len(titiks)}" style="padding:10px 14px;font-size:13px;font-weight:700;vertical-align:middle;border-left:4px solid {eq_border};background:rgba(128,128,128,.04);">{html.escape(str(eq))}</td>' if i == 0 else ""
-
-            rows += (
-                '<tr>'
-                + eq_td
-                + f'<td style="padding:8px 14px;opacity:.9;">{html.escape(str(titik))}</td>'
-                + _val_td(h, thr, "H" in det_dir_sel)
-                + _val_td(v, thr, "V" in det_dir_sel)
-                + _val_td(a, thr, "A" in det_dir_sel)
-                + _val_td(max_v, thr)
-                + _badge_td(zk, zi, zl)
-                + f'<td style="padding:8px 14px;font-size:11px;text-align:right;"><span style="opacity:.75;">{tgl_html}</span></td>'
-                + '</tr>'
-            )
-
-    return (
-        f'<div style="margin-bottom:24px;">'
-        f'<div style="font-size:12px;font-weight:700;color:color-mix(in srgb, currentColor 70%, transparent);margin-bottom:8px;">🏭 {unit_label}</div>'
-        f'<div class="vt-wrap"><table class="vt"><thead><tr>'
-        f'<th style="text-align:left;min-width:140px;">Equipment</th>'
-        f'<th style="text-align:left;min-width:120px;">Titik Ukur</th>'
-        f'{dir_th}'
-        f'<th style="text-align:center;min-width:80px;">Max</th>'
-        f'<th style="text-align:center;min-width:100px;">Status ISO</th>'
-        f'<th style="text-align:right;min-width:90px;">Tanggal</th>'
-        f'</tr></thead><tbody>{rows}</tbody></table></div></div>'
-    )
-
-if det_unit_sel == "All":
-    for u in sorted(df_det["unit"].dropna().unique()):
-        blk = _render_tbl(df_det[df_det["unit"] == u], f"Bagian Unit · {u}")
-        if blk: st.markdown(blk, unsafe_allow_html=True)
-else:
-    blk = _render_tbl(df_det, f"Bagian Unit · {det_unit_sel}")
-    if blk: st.markdown(blk, unsafe_allow_html=True)
+tab_card, tab_table = st.tabs(["Equipment", "Semua titik"])
+with tab_card:
+    pilih = st.segmented_control("Status", ["Semua"] + list(NAMES.values()), default="Semua")
+    # nilai tertinggi tiap mesin, diurutkan dari yang paling parah
+    worst = latest.sort_values("value", ascending=False).drop_duplicates(["unit", "equipment"])
+    rank = {z: i for i, z in enumerate(NAMES)}
+    worst = worst.assign(r=worst["zone"].map(rank)).sort_values(["r", "value"], ascending=[True, False])
+    if pilih and pilih != "Semua":
+        worst = worst[worst["zone_label"] == pilih]
+    st.caption("Klik kartu untuk melihat tren.")
+    cols = st.columns(3)
+    for i, r in enumerate(worst.itertuples()):
+        with cols[i % 3], st.container(key=f"card_{i}"):
+            color = ZC.get(r.zone, "#6b7280")
+            st.markdown(f"""
+<div style="display:flex;justify-content:space-between;gap:8px">
+<b>{html.escape(str(r.equipment))}</b>
+<span style="color:{color};background:{ZB.get(r.zone)};border-radius:99px;padding:2px 10px;font-size:12px;white-space:nowrap">{r.zone_label}</span></div>
+<div style="font-size:30px;font-weight:800;color:{color}">{r.value:.2f} <small style="font-size:13px">mm/s</small></div>
+<div style="font-size:12px;color:#5b6778">{html.escape(str(r.titik))}, arah {r.direction}<br>
+{html.escape(str(r.unit))}, {r.date:%d %b %Y}</div>""", unsafe_allow_html=True)
+            if st.button(f"Lihat tren {r.equipment}", key=f"open_{i}"):
+                show_trend(r.unit, r.equipment)
+with tab_table:
+    st.dataframe(latest[keys + ["value", "zone_label", "date"]].sort_values("value", ascending=False),
+                 hide_index=True, width="stretch",
+                 column_config={"value": st.column_config.NumberColumn("mm/s", format="%.3f"),
+                                "zone_label": "Status",
+                                "date": st.column_config.DateColumn("Tanggal", format="DD MMM YYYY")})
