@@ -30,7 +30,7 @@ section[data-testid="stSidebar"]>div:first-child{ padding-top:1rem; }
     padding: 16px 18px;
     border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
     background: rgba(128,140,160,.09);
-    height: 100%;
+    min-height: 150px;
 }
 .stat-val { font-size: 24px; font-weight: 800; line-height: 1.1; margin-bottom: 4px; }
 .stat-lbl { font-size: 12px; opacity: .7; font-weight: 600; }
