@@ -20,6 +20,8 @@ div[class*="st-key-card_"]:hover,div[class*="st-key-card_"]:focus-within{border-
 div[class*="st-key-open_"]{position:absolute;inset:0;z-index:2}
 div[class*="st-key-open_"] *{width:100%;height:100%}
 div[class*="st-key-open_"] button{opacity:0;cursor:pointer}
+div[class*="st-key-card_"]{padding:20px 22px !important;box-sizing:border-box;margin-bottom:8px}
+div[class*="st-key-card_"] [data-testid="stMarkdownContainer"]{margin-bottom:0 !important}
 </style>""", unsafe_allow_html=True)
 
 render_app_sidebar()
